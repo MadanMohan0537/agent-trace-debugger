@@ -1,8 +1,8 @@
 # Rigorous feature backlog
 
 P1 semantic progress monitoring, P2 simulated recovery, the privacy firewall,
-and the diagnostic-sufficiency canary are implemented. The remaining items are
-proposals, not completed functionality.
+diagnostic-sufficiency canary, and checkpoint provenance seal are implemented.
+The remaining items are proposals, not completed functionality.
 
 | Priority | Feature | Concrete user problem | Intended behavior | Dependencies | Success test | Risks and tradeoffs |
 |---|---|---|---|---|---|---|
@@ -14,7 +14,7 @@ proposals, not completed functionality.
 | P3 | Spend-blast-radius alert | A failing agent can burn budget before success rate moves | Forecast remaining run cost and stop within a task-level budget policy | Streaming spans, policy engine | Halt seeded runaway traces before the declared cap with measured false stops | Early stopping may abort recoverable runs |
 | P3 | Counterfactual fix recommender | Operators know the failure class but not the cheapest fix | Replay prompt, schema, or model configuration changes against frozen traces | Versioned configurations, recovery harness | Recommended fix wins on recovery cost in held-out scripted incidents | Offline replay may not transfer to live tools |
 | P3 | Recovery state-equivalence check | A resumed task may report success with different downstream state | Compare declared postconditions and state snapshots across restart and resume | Domain invariants, normalized snapshots | Seeded partial-recovery fixture is rejected despite a successful final response | Snapshot scope may miss hidden state |
-| P3 | Checkpoint provenance seal | Operators cannot prove which trace and mock set produced a recommendation | Hash the source trace, checkpoint policy, mocks, and cost model into the report | Canonical serialization, version registry | Any changed input invalidates the prior recommendation digest | Hashes prove identity, not correctness |
+| P3 shipped | Checkpoint provenance seal | Operators cannot prove which trace and mock set produced a recommendation | Canonically hash the source trace, privacy policy and detector version, complete mocks and outcomes, and cost assumptions into the report; provide verification | Canonical JSON serialization, recovery fixture | Independent changes to trace, policy, mock outcome, replay cost/model, or manifest invalidate the prior seal | Hashes detect change but prove neither correctness nor signer identity |
 | P3 | Novel failure clustering | The fixed taxonomy hides emerging modes inside `unknown` | Cluster redacted unknown traces and require reviewer naming before taxonomy changes | Embeddings or feature vectors, privacy firewall | Seeded novel family forms a stable cluster without splitting known classes | Clusters may reflect wording rather than cause |
 | P4 | SLO budget by task class | One global threshold penalizes complex tasks | Configure success, latency, and cost budgets by versioned task class | Task classifier, policy registry | Frozen tasks are judged only against their declared class | Misclassification can hide regressions |
 | P2 shipped | Diagnostic sufficiency canary | A strict allowlist can make a trace safe but useless | Compare classification, watchdog, recovery recommendation, and checkpoint safety before/after sanitization; exit nonzero above an explicit loss budget | Versioned policy, five labeled traces, recovery fixture | Default policy preserves 11/11 decisions; a narrow policy is rejected after losing recovery-safety evidence | Frozen fixtures may not represent production payloads; a permissive budget can admit degradation |
@@ -23,8 +23,8 @@ proposals, not completed functionality.
 
 ## Next slice
 
-Build a checkpoint provenance seal next. Canonically hash the source trace,
-privacy policy, recovery mocks, and cost assumptions so a recommendation is
-invalidated whenever any decision input changes.
+Build a recovery state-equivalence check next so a successful mocked resume is
+rejected when declared downstream postconditions differ. Then add critical-path
+attribution for parallel spans.
 
 

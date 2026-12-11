@@ -19,6 +19,7 @@ A span has a run ID, stable span ID, monotonic sequence, kind, name, start time,
 | Exclude non-idempotent repeats | Avoids recommending obviously unsafe resume points | Depends on complete tool metadata |
 | Inject retention time | Makes TTL behavior reproducible and testable | Production callers must provide a trusted clock |
 | Gate policy changes on decision preservation | Prevent minimization from silently changing classification, loop, or recovery-safety outcomes | Only frozen authored fixtures are covered |
+| Canonical recovery provenance | Make every recommendation reproducible from its exact trace, policy, mocks, and costs | SHA-256 detects change but does not authenticate an author |
 
 ## Privacy firewall boundary
 
@@ -53,10 +54,17 @@ is rejected. Checkpoint -1 is the mandatory full restart comparator. The
 evaluator lists every original non-idempotent tool that would be repeated and
 recommends only the cheapest successful candidate with none.
 
+The recovery report contains separate canonical SHA-256 digests for the source
+trace, privacy allowlists plus detector version, complete mocked attempts, and
+cost assumptions. A final seal binds those digests to the recovery algorithm
+and schema version. Verification rebuilds all components from supplied inputs
+and fails on unknown or changed manifest fields.
+
 This is a decision experiment, not an executor. It neither invokes tools nor
-asserts that a mocked success reproduces production state. Active recovery
-requires postcondition checks, idempotency enforcement, approvals for writes,
-and an append-only provenance record.
+asserts that a mocked success reproduces production state. The seal is not a
+signature, identity claim, trusted timestamp, or append-only log. Active
+recovery requires postcondition checks, idempotency enforcement, approvals for
+writes, signed release evidence, and tamper-resistant storage.
 
 ## Production hardening
 

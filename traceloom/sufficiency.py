@@ -73,10 +73,10 @@ def diagnostic_sufficiency_canary(
     clean_recovery, recovery_stats = sanitize_run(recovery_run, policy)
     aggregate = aggregate + recovery_stats
     before_recovery = _recovery_signature(
-        compare_recovery(recovery_run, recovery_attempts)
+        compare_recovery(recovery_run, recovery_attempts, privacy_policy=policy)
     )
     after_recovery = _recovery_signature(
-        compare_recovery(clean_recovery, recovery_attempts)
+        compare_recovery(clean_recovery, recovery_attempts, privacy_policy=policy)
     )
     comparisons.append({
         "decision": "recovery_safety",

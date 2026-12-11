@@ -21,6 +21,7 @@ Agent logs are usually a wall of prompts and tool results. Operators cannot quic
 - **P2 recovery checkpoint experiment:** evaluates mocked resume points, recovery cost, and repeated non-idempotent side effects against a full restart.
 - **Trace privacy firewall:** applies top-level field allowlists, recursive structured secret and email redaction, deterministic TTL expiry, and retained-field accounting before SQLite writes.
 - **Diagnostic-sufficiency canary:** gates privacy-policy changes on preserved failure classifications, semantic-progress alerts, and recovery-safety decisions with an explicit loss budget.
+- **Checkpoint provenance seal:** canonically hashes the complete source trace, privacy allowlists and detector version, mocked recovery attempts and outcomes, and cost assumptions into every recommendation.
 - Frozen comparison against repeated-tool detection with recall and false-alert denominators.
 - Five synthetic traces covering success, semantic looping, timeout, refusal, and benign repeated search.
 
@@ -95,6 +96,11 @@ output.simulation=true. TraceLoom rejects unmarked results, requires a
 full-restart comparator, and excludes checkpoints that would repeat a
 non-idempotent tool from active-replay recommendations.
 
+Every recovery report also carries component digests plus a final SHA-256 seal.
+`verify_checkpoint_provenance` recomputes the manifest from the supplied inputs;
+changing the trace, policy, mock outcome, replay cost, or declared cost model
+invalidates the recommendation's prior seal.
+
 ## Privacy boundary
 
 `TraceStore.ingest` sanitizes each run before opening its write transaction. Unknown top-level input/output fields are dropped; permitted structures are recursively inspected for sensitive key names and for email, bearer-token, and common secret-assignment patterns. Only the sanitized copy reaches SQLite. Per-run accounting records total, retained, dropped, and redacted field counts, and the JSON/HTML report surfaces the aggregate retention rate.
@@ -148,6 +154,13 @@ The report recommends after-reservation and records $0.007 synthetic cost
 savings relative to a full restart. These numbers demonstrate decision logic;
 they are not vendor prices or evidence that live recovery is safe.
 
+The same report binds the failed trace, default privacy allowlists and detector
+version, all three mocked attempts, and USD synthetic-fixture cost assumptions
+to a canonical provenance seal. Regression tests independently change each
+input class and assert that verification fails. The hash proves artifact
+identity and detects change; it does not prove the mocks, metadata, or costs are
+true.
+
 ## Metrics
 
 Cost per run can reward systems that fail cheaply. TraceLoom instead makes cost per successful task the headline metric:
@@ -176,6 +189,7 @@ When there are no successes the value is `null`, not zero.
 - Recovery outcomes are supplied by mocked fixtures; they do not predict live tool behavior.
 - Side-effect safety depends on accurate side_effect and idempotent metadata. Missing or dishonest instrumentation invalidates the recommendation.
 - The experiment does not verify downstream state equivalence after recovery.
+- Provenance uses an ordinary SHA-256 digest, not a signature. It provides change detection but no author identity, trusted timestamp, key custody, or tamper-proof storage.
 
 ## Repository map
 
@@ -186,6 +200,7 @@ traceloom/
   classifier.py   failure taxonomy
   watchdog.py     semantic and repeated-tool detectors
   recovery.py     mocked checkpoint evaluation and restart comparison
+  provenance.py   canonical recovery-input digests and seal verification
   privacy.py      allowlists, structured redaction, and accounting
   sufficiency.py  pre/post-policy diagnostic decision gate
   metrics.py      cost and watchdog experiment rollups

@@ -14,6 +14,10 @@ from traceloom.recovery import RecoveryAttempt, compare_recovery, evaluate_attem
 from traceloom.privacy import PrivacyPolicy, REDACTED_EMAIL, REDACTED_SECRET, sanitize_run
 from traceloom.cli import main
 from traceloom.sufficiency import diagnostic_sufficiency_canary
+from traceloom.provenance import (
+    DEFAULT_COST_ASSUMPTIONS, build_checkpoint_provenance,
+    verify_checkpoint_provenance,
+)
 
 
 class CoreTests(unittest.TestCase):
@@ -153,6 +157,42 @@ class CoreTests(unittest.TestCase):
         self.assertEqual(result["recommended"],"after-reservation")
         self.assertEqual(result["decision"],"resume")
         self.assertEqual(result["cost_savings_vs_full_restart_usd"],.007)
+        self.assertTrue(result["provenance"]["seal_sha256"])
+
+    def test_recovery_provenance_verifies_all_decision_inputs(self):
+        run,attempts=recovery_fixture()
+        provenance=build_checkpoint_provenance(run,attempts)
+        self.assertTrue(verify_checkpoint_provenance(provenance,run,attempts))
+
+        changed_run=Run(run.run_id,run.task+" changed",run.success,run.spans,run.expected_failure)
+        self.assertFalse(verify_checkpoint_provenance(provenance,changed_run,attempts))
+
+        changed_policy=PrivacyPolicy(input_allowlist=("query",),output_allowlist=("result",))
+        self.assertFalse(verify_checkpoint_provenance(
+            provenance,run,attempts,changed_policy
+        ))
+
+        changed_attempts=list(attempts)
+        changed_attempts[-1]=RecoveryAttempt(
+            attempts[-1].name,attempts[-1].checkpoint_sequence,
+            attempts[-1].replay,False,
+        )
+        self.assertFalse(verify_checkpoint_provenance(
+            provenance,run,changed_attempts
+        ))
+
+        changed_costs={**DEFAULT_COST_ASSUMPTIONS,"currency":"credits"}
+        self.assertFalse(verify_checkpoint_provenance(
+            provenance,run,attempts,cost_assumptions=changed_costs
+        ))
+
+    def test_recovery_provenance_rejects_tampered_or_invalid_manifest(self):
+        run,attempts=recovery_fixture()
+        provenance=build_checkpoint_provenance(run,attempts)
+        tampered=dict(provenance); tampered["source_trace_sha256"]="0"*64
+        self.assertFalse(verify_checkpoint_provenance(tampered,run,attempts))
+        with self.assertRaises(ValueError):
+            build_checkpoint_provenance(run,attempts,cost_assumptions={})
     def test_recovery_surfaces_duplicate_side_effect_risk(self):
         run,attempts=recovery_fixture()
         result=compare_recovery(run,attempts)

@@ -58,7 +58,8 @@ def evaluate_attempt(run: Run, attempt: RecoveryAttempt) -> dict:
 
 
 def compare_recovery(
-    run: Run, attempts: list[RecoveryAttempt], full_restart_name: str = "full-restart"
+    run: Run, attempts: list[RecoveryAttempt], full_restart_name: str = "full-restart",
+    *, privacy_policy=None, cost_assumptions: dict | None = None,
 ) -> dict:
     """Compare successful checkpoints with a required mocked full restart."""
     if run.success:
@@ -76,7 +77,7 @@ def compare_recovery(
     savings = None
     if recommended and full["recovered"]:
         savings = round(full["recovery_cost_usd"] - recommended["recovery_cost_usd"], 6)
-    return {
+    result = {
         "run_id": run.run_id,
         "attempts": evaluated,
         "recommended": recommended["name"] if recommended else None,
@@ -86,3 +87,11 @@ def compare_recovery(
         "decision": "resume" if recommended and recommended["checkpoint_sequence"] >= 0 else "full-restart",
         "simulation_only": True,
     }
+    # Local import avoids coupling the core evaluator to serialization at import time.
+    from .privacy import PrivacyPolicy
+    from .provenance import build_checkpoint_provenance
+    policy = privacy_policy if privacy_policy is not None else PrivacyPolicy()
+    result["provenance"] = build_checkpoint_provenance(
+        run, attempts, policy, cost_assumptions
+    )
+    return result
